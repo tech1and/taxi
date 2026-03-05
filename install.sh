@@ -714,3 +714,37 @@ echo -e "${GREEN}╠════════════════════
 echo -e "${GREEN}║${NC}  💾 /root/credentials.txt               ${GREEN}║${NC}"
 echo -e "${GREEN}╚══════════════════════════════════════════╝${NC}"
 echo ""
+
+# ── Применяем исправления на уже развёрнутом сервере ──
+
+fix_deployed() {
+    local DIR="/opt/taxi-rating"
+    cd "$DIR"
+
+    echo "=== Обновление .env: DB_HOST=db ==="
+    sed -i 's/^DB_HOST=.*/DB_HOST=db/' .env
+    grep DB_HOST .env
+
+    echo "=== Пересборка и перезапуск ==="
+    docker compose down --remove-orphans
+
+    # Убираем старые образы backend
+    docker rmi taxi-rating-backend 2>/dev/null || true
+
+    docker compose build --no-cache backend
+    docker compose up -d
+
+    echo "=== Ожидание backend (3 мин) ==="
+    for i in $(seq 1 36); do
+        sleep 5
+        STATUS=$(docker inspect --format='{{.State.Status}}' taxi_backend 2>/dev/null || echo "unknown")
+        if [ "$STATUS" = "running" ]; then
+            HTTP=$(curl -s -o /dev/null -w '%{http_code}' http://localhost/api/taxiparks/ 2>/dev/null || echo 000)
+            echo "  [$((i*5))s] backend=$STATUS api=$HTTP"
+            [ "$HTTP" = "200" ] && echo "✅ API работает!" && break
+        else
+            echo "  [$((i*5))s] backend=$STATUS — перезапускается..."
+            docker logs taxi_backend --tail=5 2>/dev/null || true
+        fi
+    done
+}

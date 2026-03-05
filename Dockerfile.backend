@@ -1,46 +1,40 @@
 FROM python:3.11-slim
 
-ENV PYTHONDONTWRITEBYTECODE=1
-ENV PYTHONUNBUFFERED=1
-ENV DJANGO_SETTINGS_MODULE=config.settings
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    DJANGO_SETTINGS_MODULE=config.settings
 
 WORKDIR /app
 
-# Системные зависимости для psycopg2 и Pillow
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq-dev \
     gcc \
     libjpeg-dev \
     zlib1g-dev \
+    curl \
+    iputils-ping \
+    netcat-traditional \
     && rm -rf /var/lib/apt/lists/*
 
-# Python зависимости
 COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Копируем код
 COPY backend/ .
 
-# Создаём директории
-RUN mkdir -p staticfiles media \
-    apps/taxiparks/management \
-    apps/taxiparks/management/commands \
-    apps/blog/management \
-    apps/blog/management/commands
+# Создаём все нужные __init__.py и директории
+RUN mkdir -p staticfiles media && \
+    mkdir -p apps/taxiparks/management/commands && \
+    mkdir -p apps/blog/management/commands && \
+    touch apps/__init__.py && \
+    touch apps/taxiparks/__init__.py && \
+    touch apps/taxiparks/management/__init__.py && \
+    touch apps/taxiparks/management/commands/__init__.py && \
+    touch apps/blog/__init__.py && \
+    touch apps/blog/management/__init__.py && \
+    touch apps/blog/management/commands/__init__.py
 
-# Создаём __init__.py файлы
-RUN touch apps/__init__.py \
-    apps/taxiparks/__init__.py \
-    apps/taxiparks/management/__init__.py \
-    apps/taxiparks/management/commands/__init__.py \
-    apps/blog/__init__.py \
-    apps/blog/management/__init__.py \
-    apps/blog/management/commands/__init__.py
+COPY docker-entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
 
 EXPOSE 8000
-
-# Entrypoint скрипт
-COPY docker-entrypoint.sh /docker-entrypoint.sh
-RUN chmod +x /docker-entrypoint.sh
-
-CMD ["/docker-entrypoint.sh"]
+CMD ["/entrypoint.sh"]
