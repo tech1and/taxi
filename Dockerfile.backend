@@ -1,0 +1,46 @@
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+ENV DJANGO_SETTINGS_MODULE=config.settings
+
+WORKDIR /app
+
+# Системные зависимости для psycopg2 и Pillow
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libpq-dev \
+    gcc \
+    libjpeg-dev \
+    zlib1g-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Python зависимости
+COPY backend/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Копируем код
+COPY backend/ .
+
+# Создаём директории
+RUN mkdir -p staticfiles media \
+    apps/taxiparks/management \
+    apps/taxiparks/management/commands \
+    apps/blog/management \
+    apps/blog/management/commands
+
+# Создаём __init__.py файлы
+RUN touch apps/__init__.py \
+    apps/taxiparks/__init__.py \
+    apps/taxiparks/management/__init__.py \
+    apps/taxiparks/management/commands/__init__.py \
+    apps/blog/__init__.py \
+    apps/blog/management/__init__.py \
+    apps/blog/management/commands/__init__.py
+
+EXPOSE 8000
+
+# Entrypoint скрипт
+COPY docker-entrypoint.sh /docker-entrypoint.sh
+RUN chmod +x /docker-entrypoint.sh
+
+CMD ["/docker-entrypoint.sh"]
